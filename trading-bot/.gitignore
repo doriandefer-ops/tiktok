@@ -7,3 +7,8 @@ __pycache__/
 .venv/
 scalp_state.json
 data/
+selection.json
+ia_state.json
+ia_state.json.ancien
+dashboard.html
+*.tmp

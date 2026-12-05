@@ -56,6 +56,62 @@ Pour les autres commandes : ouvre le terminal dans le dossier et tape d'abord `.
 
 Créer un fichier nommé `STOP` dans le dossier arrête aussi le bot.
 
+## Bot IA : 7 stratégies, 10 cryptos, filtres de marché
+
+Une version plus complète, pensée pour une série TikTok « 100 € → objectif 200 € » :
+
+1. **Le scanner** (`python -m bot.scan`, ou double-clic sur `lancer-scan.bat`)
+   - prend toutes les cryptos achetables en euros sur Kraken (≈ 470, hors stablecoins) ;
+   - télécharge 2 ans de bougies d'1 h pour chacune (gardées dans `data/ia/`) ;
+   - teste **180 stratégies par crypto** : 7 stratégies × leurs réglages × 3 unités de temps (1h, 2h, 4h) ;
+   - choisit les réglages sur les 16 premiers mois, puis les **vérifie sur les 8 derniers mois**
+     (une période que le scanner n'a pas vue pendant le choix) ;
+   - garde les 10 meilleures cryptos, chacune avec sa stratégie → `selection.json`.
+   Premier scan : 30 à 60 min (téléchargement). Les suivants sont beaucoup plus rapides.
+   `python -m bot.scan --max 40` fait un essai rapide sur les 40 cryptos les plus échangées.
+2. **Le bot** (`python -m bot.ia`, ou double-clic sur `lancer-ia.bat`) surveille ces 10 cryptos.
+   Toutes les minutes :
+   - **sécurité** : si le capital baisse de 20 % depuis son plus haut, il vend tout et
+     **s'arrête pour de bon** (`--reset` pour repartir de zéro) ;
+   - **stops** : chaque achat a un stop de perte (et parfois un objectif de gain) ;
+   - **signaux** : à la clôture de chaque bougie, la stratégie de la crypto dit acheter, vendre ou attendre ;
+   - **filtres avant chaque achat** :
+     - actus crypto (Cointelegraph, CoinDesk, Cryptoast, Journal du Coin) : 2 actus alarmantes
+       (piratage, krach, faillite, interdiction, droits de douane…) en 6 h → plus d'achat.
+       Les articles qui parlent de Trump sont repérés sur le tableau de bord ;
+     - indice Peur & Avidité : pas d'achat en pleine euphorie (≥ 85/100) ;
+     - les 30 meilleurs traders Hyperliquid du mois : pas d'achat si la plupart parient
+       sur la baisse du Bitcoin, ou sur la baisse de la crypto visée ;
+   - au maximum 3 cryptos détenues, le budget est partagé en 3.
+3. **Le tableau de bord** `dashboard.html` s'ouvre au lancement et se met à jour toutes les 30 s :
+   capital, jour X, objectif, stratégies, positions, ventes, sécurité, peur & avidité, actus,
+   gros traders. Format téléphone, à filmer pour les épisodes.
+
+| Commande | Effet |
+|---|---|
+| `python -m bot.scan` | Scan complet (à relancer chaque mois) |
+| `python -m bot.scan --show` | Réaffiche le résultat du dernier scan |
+| `python -m bot.ia` | Lance le bot IA |
+| `python -m bot.ia --status` | Jour, capital, positions, trades |
+| `python -m bot.ia --close` | Vend tout maintenant |
+| `python -m bot.ia --reset` | Repartir de zéro (nouveau jour 0) |
+
+Réglages dans `.env` : `BUDGET`, `OBJECTIF`, `MAX_POSITIONS`, `ARRET_PERTE_PCT`, `NB_CRYPTOS`… (voir `.env.example`).
+Le bot IA utilise le même `MODE` que le bot classique : **simulation par défaut**.
+En `MODE=live`, il n'utilise que `BUDGET` euros de ton compte.
+
+**À savoir avant de le montrer ou d'y mettre de l'argent :**
+- Ce n'est pas une IA qui « réfléchit » : ce sont des règles fixes, choisies par un scanner.
+- Tester 180 stratégies sur des centaines de cryptos fait forcément ressortir des gagnants
+  **par hasard**. La vérification sur 8 mois jamais vus en écarte beaucoup, pas tous.
+  Les meilleurs résultats du scan sont souvent ceux qui déçoivent le plus ensuite.
+- L'historique du scan vient des paires en dollars (USDT) de Binance ; le bot trade en euros sur Kraken.
+- Sur les petites cryptos, l'écart entre prix d'achat et de vente peut coûter plus que les frais.
+- Les filtres (actus, gros traders) n'ont pas été testés sur l'historique : ils réduisent
+  le nombre d'achats, sans preuve qu'ils améliorent le résultat.
+- Sur TikTok : présente-le comme une expérience, annonce le mode (simulation ou réel),
+  et ne promets pas de gains.
+
 ## Version scalping (simulation uniquement)
 
 Une version « scalping » (~20 trades par jour sur bougies d'1 minute) est fournie **pour
