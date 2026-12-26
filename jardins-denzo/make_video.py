@@ -2,11 +2,17 @@
 """Vidéo TikTok 9:16 pour le restaurant Les Jardins d'Enzo (Francarville).
 
     pip install edge-tts numpy pillow soundfile   # + ffmpeg
-    python3 make_video.py          # -> jardins-denzo.mp4 et jardins-denzo-sans-musique.mp4
+    python3 make_video.py --voix femme     # ou homme, ou remy (voix Microsoft)
+    # -> jardins-denzo-femme.mp4 et jardins-denzo-femme-sans-musique.mp4
+
+Voix femme/homme : voix/*.flac, générées avec VoxCPM2 (Apache 2.0, torch 2.8 ; 2.16 plante) à partir d'une
+simple description, sans imiter une vraie personne. voix/*.json = début de chaque mot, en secondes.
 
 Photos : © Les Jardins d'Enzo, téléchargées depuis leur site (accord du restaurant requis avant publication).
 """
+import argparse
 import asyncio
+import json
 import os
 import ssl
 import subprocess
@@ -93,6 +99,21 @@ def voix(texte, i):
     debut = max(0, mots[0][0] - .04)
     fin = mots[-1][0] + mots[-1][1] + .16
     return a[int(debut * SR):int(fin * SR)], [o - debut for o, _ in mots]
+
+
+def voix_fichier(nom):
+    """Découpe une prise unique (voix/nom.flac) en segments, avec l'horodatage de chaque mot."""
+    a, sr = sf.read(ROOT / "voix" / f"{nom}.flac", dtype="float32")
+    assert sr == SR
+    temps = json.loads((ROOT / "voix" / f"{nom}.json").read_text())
+    out, i, debut = [], 0, 0.0
+    for texte, _, _ in SEGMENTS:
+        n = len(texte.split())
+        fin = temps[i + n] - .06 if i + n < len(temps) else len(a) / sr
+        out.append((a[int(debut * SR):int(fin * SR)], [max(0, x - debut) for x in temps[i:i + n]]))
+        i, debut = i + n, fin
+    assert i == len(temps)
+    return out
 
 
 def musique(duree):
@@ -206,11 +227,15 @@ def fenetre(im, cx, zoom):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--voix", choices=["femme", "homme", "remy"], default="femme")
+    choix = ap.parse_args().voix
     CACHE.mkdir(exist_ok=True)
+    prises = None if choix == "remy" else voix_fichier(choix)
     plans, titres, sons, t = [], [], [], 0.0
     for i, (texte, accents, photos) in enumerate(SEGMENTS):
-        a, temps = voix(texte, i)
-        d = len(a) / SR + (.9 if photos is None else .06)
+        a, temps = prises[i] if prises else voix(texte, i)
+        d = len(a) / SR + (.9 if photos is None else 0 if prises else .06)
         g = groupes(texte, temps)
         if photos:
             # change de photo au début d'un groupe de mots quand il y en a plusieurs
@@ -232,10 +257,10 @@ def main():
     v = v / np.abs(v).max()
     m = musique(len(v) / SR)
     for nom, x in (("avec", v * .9 + m * .16), ("sans", v * .9)):
-        sf.write(CACHE / f"{nom}.wav", x / max(1, np.abs(x).max()) * .95, SR)
+        sf.write(CACHE / f"{choix}-{nom}.wav", x / max(1, np.abs(x).max()) * .95, SR)
 
     voile, fin = degrade(), carte_fin()
-    muet = CACHE / "muet.mp4"
+    muet = CACHE / f"{choix}-muet.mp4"
     ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
                            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium",
                            "-crf", "19", "-pix_fmt", "yuv420p", muet], stdin=subprocess.PIPE)
@@ -261,8 +286,8 @@ def main():
         ff.stdin.write(f.tobytes())
     ff.stdin.close()
     assert ff.wait() == 0
-    for son, nom in (("avec", "jardins-denzo.mp4"), ("sans", "jardins-denzo-sans-musique.mp4")):
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", muet, "-i", CACHE / f"{son}.wav",
+    for son, nom in (("avec", f"jardins-denzo-{choix}.mp4"), ("sans", f"jardins-denzo-{choix}-sans-musique.mp4")):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", muet, "-i", CACHE / f"{choix}-{son}.wav",
                         "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5", "-ar", "48000", "-c:a", "aac",
                         "-b:a", "192k", "-shortest", "-movflags", "+faststart", ROOT / nom], check=True)
         print(nom)
