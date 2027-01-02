@@ -2,7 +2,7 @@
 24 épisodes de 22 min environ, en deux arcs. 16:9, 1920×1080, 24 i/s, version française.
 Univers, personnages et histoire originaux.
 
-**État : préproduction à valider. Aucun plan animé n'existe à ce jour.**
+**État : préproduction à valider. Un test d'image de 10 s existe (`plans/e01_test_v01.mp4`, sources dans `plans/test10s/`) ; aucun plan définitif.
 
 | Document | Contenu |
 |---|---|
